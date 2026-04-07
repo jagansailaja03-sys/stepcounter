@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>StepAI — Your AI Walk Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1c1c1c;
+    --border: rgba(255,255,255,0.08);
+    --green: #00e676;
+    --green-dim: #00e67620;
+    --amber: #ffb300;
+    --amber-dim: #ffb30020;
+    --red: #ff4444;
+    --red-dim: #ff444420;
+    --purple: #b388ff;
+    --text: #f0f0f0;
+    --muted: #888;
+    --ring-size: 220px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; overflow-x: hidden; }
+
+  /* SPLASH */
+  #splash {
+    position: fixed; inset: 0; background: var(--bg); z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    transition: opacity .5s;
+  }
+  #splash.hide { opacity: 0; pointer-events: none; }
+  .splash-icon { font-size: 64px; animation: bounce 1s infinite alternate; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+  .splash-title { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
+  .splash-sub { font-size: 14px; color: var(--muted); text-align: center; max-width: 280px; line-height: 1.6; }
+  .splash-btn {
+    margin-top: 12px; padding: 14px 40px; background: var(--green); color: #000;
+    border: none; border-radius: 100px; font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700;
+    cursor: pointer; transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 0 30px var(--green-dim);
+  }
+  .splash-btn:active { transform: scale(0.97); }
+
+  /* MAIN APP */
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* HEADER */
+  header {
+    padding: 20px 20px 0;
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--green); }
+  .date-chip {
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 100px;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex; gap: 4px; padding: 16px 20px 0;
+    border-bottom: 1px solid var(--border); margin-bottom: 0;
+  }
+  .tab {
+    padding: 8px 16px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600;
+    color: var(--muted); background: none; border: none; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s;
+  }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* PAGES */
+  .page { display: none; padding: 20px; animation: fadeIn .2s; flex: 1; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* STEP RING */
+  .ring-section { display: flex; flex-direction: column; align-items: center; padding: 24px 0 16px; }
+  .ring-wrap { position: relative; width: var(--ring-size); height: var(--ring-size); }
+  .ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-track { fill: none; stroke: var(--surface2); stroke-width: 16; }
+  .ring-progress {
+    fill: none; stroke-width: 16; stroke-linecap: round;
+    stroke-dasharray: 628; stroke-dashoffset: 628;
+    transition: stroke-dashoffset .5s ease, stroke .3s;
+    stroke: var(--green);
+    filter: drop-shadow(0 0 8px var(--green));
+  }
+  .ring-inner {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .step-count {
+    font-size: 44px; font-weight: 800; letter-spacing: -2px;
+    transition: color .3s;
+    font-family: 'Syne', sans-serif;
+  }
+  .step-label { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .step-goal { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  /* STATUS BAR */
+  .status-bar {
+    width: 100%; max-width: 340px; margin: 16px auto 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; transition: background .3s; }
+  .status-dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+  .status-text { font-size: 13px; color: var(--muted); flex: 1; }
+
+  /* METRICS GRID */
+  .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 16px 0; }
+  .metric-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 10px; text-align: center;
+  }
+  .metric-v { font-size: 20px; font-weight: 700; }
+  .metric-l { font-size: 10px; color: var(--muted); margin-top: 3px; font-family: 'DM Mono', monospace; }
+
+  /* CONTROL BTNS */
+  .btn-row { display: flex; gap: 10px; margin: 8px 0 20px; }
+  .btn {
+    flex: 1; padding: 14px; border: none; border-radius: 14px;
+    font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: transform .15s, opacity .15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-start { background: var(--green); color: #000; box-shadow: 0 4px 20px var(--green-dim); }
+  .btn-stop { background: var(--surface2); color: var(--red); border: 1px solid var(--red); }
+  .btn-reset { background: var(--surface); color: var(--muted); border: 1px solid var(--border); flex: 0 0 auto; padding: 14px 18px; }
+
+  /* WEEK CHART */
+  .week-title { font-size: 13px; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 12px; }
+  .week-bars { display: flex; flex-direction: column; gap: 8px; }
+  .wbar-row { display: flex; align-items: center; gap: 10px; }
+  .wbar-day { font-size: 11px; color: var(--muted); width: 28px; font-family: 'DM Mono', monospace; }
+  .wbar-bg { flex: 1; background: var(--surface2); border-radius: 6px; height: 12px; overflow: hidden; }
+  .wbar-fill { height: 100%; border-radius: 6px; transition: width .6s ease; }
+  .wbar-val { font-size: 11px; color: var(--muted); width: 44px; text-align: right; font-family: 'DM Mono', monospace; }
+
+  /* HABITS */
+  .habits-list { display: flex; flex-direction: column; gap: 10px; }
+  .habit-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    transition: border-color .2s;
+  }
+  .habit-card.done { border-color: var(--green); background: var(--green-dim); }
+  .habit-info .h-name { font-size: 14px; font-weight: 600; }
+  .habit-info .h-streak { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: 'DM Mono', monospace; }
+  .hcheck {
+    width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--border);
+    background: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; transition: all .2s; color: transparent;
+  }
+  .habit-card.done .hcheck { background: var(--green); border-color: var(--green); color: #000; }
+
+  /* AI COACH */
+  .ai-insight {
+    background: var(--surface); border: 1px solid var(--border);
+    border-left: 3px solid var(--purple); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px;
+  }
+  .ai-tag { font-size: 10px; font-weight: 700; color: var(--purple); letter-spacing: 1px; margin-bottom: 6px; font-family: 'DM Mono', monospace; }
+  .ai-text { font-size: 13.5px; line-height: 1.6; color: var(--text); }
+  .ai-ask {
+    width: 100%; text-align: left; padding: 13px 16px;
+    background: none; border: 1px solid var(--border); border-radius: 14px;
+    color: var(--muted); font-family: 'Syne', sans-serif; font-size: 13px;
+    cursor: pointer; margin-bottom: 8px; transition: border-color .2s, color .2s;
+  }
+  .ai-ask:hover { border-color: var(--purple); color: var(--purple); }
+
+  /* REMINDERS */
+  .rem-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 0 16px; margin-bottom: 12px;
+  }
+  .rem-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0; border-bottom: 1px solid var(--border);
+  }
+  .rem-row:last-child { border-bottom: none; }
+  .rem-name { font-size: 14px; font-weight: 600; }
+  .rem-time { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: 'DM Mono', monospace; }
+  .toggle {
+    width: 44px; height: 24px; border-radius: 12px;
+    background: var(--surface2); border: none; cursor: pointer;
+    position: relative; transition: background .2s;
+  }
+  .toggle.on { background: var(--green); }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    transition: left .2s;
+  }
+  .toggle.on::after { left: 23px; }
+
+  /* PERMISSION NOTE */
+  .perm-note {
+    background: var(--amber-dim); border: 1px solid var(--amber);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+    font-size: 13px; line-height: 1.6; color: var(--amber);
+  }
+
+  /* SENSOR DEBUG */
+  .debug-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px; margin-top: 12px;
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted);
+    line-height: 1.8;
+  }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-icon">🚶</div>
+  <div class="splash-title">Step<span style="color:var(--green)">AI</span></div>
+  <div class="splash-sub">Your personal AI walk trainer. Counts steps using your phone's motion sensor — no app needed.</div>
+  <button class="splash-btn" onclick="startApp()">Start Walking →</button>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+  <header>
+    <div class="logo">Step<span>AI</span></div>
+    <div class="date-chip" id="date-chip">Loading...</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('steps',this)">Steps</button>
+    <button class="tab" onclick="showTab('habits',this)">Habits</button>
+    <button class="tab" onclick="showTab('ai',this)">AI Coach</button>
+    <button class="tab" onclick="showTab('reminders',this)">Reminders</button>
+  </div>
+
+  <!-- STEPS PAGE -->
+  <div class="page active" id="page-steps">
+
+    <div id="perm-note" class="perm-note" style="display:none">
+      ⚠️ Motion sensor permission needed. Tap <strong>Start Counting</strong> — your browser will ask to allow motion access. On iPhone, go to Settings → Safari → Motion & Orientation Access → ON.
+    </div>
+
+    <div class="ring-section">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 220 220">
+          <circle class="ring-track" cx="110" cy="110" r="100"/>
+          <circle class="ring-progress" id="ring" cx="110" cy="110" r="100"/>
+        </svg>
+        <div class="ring-inner">
+          <div class="step-count" id="stepDisplay">0</div>
+          <div class="step-label">STEPS</div>
+          <div class="step-goal" id="goalLabel">Goal: 10,000</div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="status-text" id="statusText">Tap Start to begin counting steps</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="metric-v" id="distVal">0.0</div>
+        <div class="metric-l">km</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-v" id="calVal">0</div>
+        <div class="metric-l">kcal</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-v" id="timeVal">0:00</div>
+        <div class="metric-l">active</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-start" id="startBtn" onclick="startCounting()">Start Counting</button>
+      <button class="btn btn-stop" id="stopBtn" onclick="stopCounting()" style="display:none">Stop</button>
+      <button class="btn btn-reset" onclick="resetSteps()">↺</button>
+    </div>
+
+    <div class="week-title">THIS WEEK</div>
+    <div class="week-bars" id="weekBars"></div>
+
+    <div class="debug-box" id="debugBox">
+      sensor: waiting...<br>
+      acceleration: —<br>
+      threshold: 12 m/s²<br>
+      last step: —
+    </div>
+  </div>
+
+  <!-- HABITS PAGE -->
+  <div class="page" id="page-habits">
+    <div style="margin-bottom:16px">
+      <div style="font-size:22px;font-weight:800;letter-spacing:-0.5px">Today's Habits</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace" id="habitProgress">0 of 5 complete</div>
+    </div>
+    <div class="habits-list" id="habitsList"></div>
+  </div>
+
+  <!-- AI COACH PAGE -->
+  <div class="page" id="page-ai">
+    <div style="margin-bottom:16px">
+      <div style="font-size:22px;font-weight:800;letter-spacing:-0.5px">AI Coach</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace">Insights from your data</div>
+    </div>
+    <div id="aiInsights"></div>
+    <div style="margin-top:8px">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;font-family:'DM Mono',monospace">ASK YOUR COACH</div>
+      <button class="ai-ask" onclick="openChat('Give me a personalized 7-day walking plan to consistently hit 10,000 to 15,000 steps per day')">Create my 7-day walking plan →</button>
+      <button class="ai-ask" onclick="openChat('What stretches and exercises complement a daily 10k step walking habit?')">Best exercises to complement walking →</button>
+      <button class="ai-ask" onclick="openChat('How do I stay consistent walking on weekends? I tend to skip Saturdays and Sundays.')">How to stay consistent on weekends →</button>
+      <button class="ai-ask" onclick="openChat('What is the best time of day to walk 10,000 steps in Chennai, India?')">Best time to walk in Chennai →</button>
+    </div>
+  </div>
+
+  <!-- REMINDERS PAGE -->
+  <div class="page" id="page-reminders">
+    <div style="margin-bottom:16px">
+      <div style="font-size:22px;font-weight:800;letter-spacing:-0.5px">Reminders</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace">Smart notifications for your walk</div>
+    </div>
+    <div class="rem-card">
+      <div class="rem-row">
+        <div><div class="rem-name">Morning walk</div><div class="rem-time">Every day at 6:30 AM</div></div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="rem-row">
+        <div><div class="rem-name">Halfway check</div><div class="rem-time">Alert if below 5k steps by noon</div></div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="rem-row">
+        <div><div class="rem-name">Goal reached 🎉</div><div class="rem-time">When you hit 10,000 steps</div></div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="rem-row">
+        <div><div class="rem-name">Evening push</div><div class="rem-time">5:30 PM if goal not reached</div></div>
+        <button class="toggle" onclick="this.classList.toggle('on')"></button>
+      </div>
+      <div class="rem-row">
+        <div><div class="rem-name">Weekend motivator</div><div class="rem-time">Sat & Sun at 8:00 AM</div></div>
+        <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.6;font-family:'DM Mono',monospace">
+      NOTE: Browser notifications require permission. Tap allow when prompted. On iPhone, add this page to your Home Screen for full notification support.
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let steps = 0;
+let counting = false;
+let startTime = null;
+let timerInterval = null;
+let lastMag = 0;
+let lastStepTime = 0;
+const GOAL = 10000;
+const STEP_THRESHOLD = 11;   // m/s² — tune if needed
+const MIN_STEP_GAP = 300;     // ms between steps
+const STRIDE = 0.78;          // meters per step (avg)
+const CAL_PER_STEP = 0.04;
+
+let weekData = [
+  { day: 'Mon', steps: 12400 },
+  { day: 'Tue', steps: 0 },   // today — will update
+  { day: 'Wed', steps: 0 },
+  { day: 'Thu', steps: 0 },
+  { day: 'Fri', steps: 3100 },
+  { day: 'Sat', steps: 2200 },
+  { day: 'Sun', steps: 10500 },
+];
+const todayIdx = new Date().getDay(); // 0=Sun
+const dayMap = [6,0,1,2,3,4,5];      // map JS day to Mon-based index
+const todayBarIdx = dayMap[todayIdx];
+
+const habits = [
+  { name: 'Morning walk (10k steps)', streak: 14, done: false },
+  { name: 'Stretching / warm-up',     streak: 7,  done: true  },
+  { name: 'Drink 2L water',           streak: 5,  done: false },
+  { name: 'Evening exercise',         streak: 3,  done: false },
+  { name: 'Sleep by 10 PM',           streak: 2,  done: false },
+];
+
+// ─── INIT ─────────────────────────────────────────────────
+function startApp() {
+  const splash = document.getElementById('splash');
+  splash.classList.add('hide');
+  setTimeout(() => { splash.style.display = 'none'; document.getElementById('app').style.display = 'flex'; }, 500);
+  document.getElementById('date-chip').textContent = new Date().toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' });
+  renderWeek();
+  renderHabits();
+  renderAI();
+  requestNotificationPermission();
+}
+
+// ─── STEP COUNTING ────────────────────────────────────────
+function startCounting() {
+  if (counting) return;
+
+  // iOS 13+ requires permission request
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    DeviceMotionEvent.requestPermission().then(state => {
+      if (state === 'granted') { _attachSensor(); }
+      else { showPermNote(); }
+    }).catch(() => showPermNote());
+  } else if (typeof DeviceMotionEvent !== 'undefined') {
+    _attachSensor();
+  } else {
+    // Desktop fallback: simulate steps for demo
+    _startSimulation();
+  }
+}
+
+function _attachSensor() {
+  counting = true;
+  startTime = startTime || Date.now();
+  document.getElementById('startBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'flex';
+  document.getElementById('statusDot').classList.add('active');
+  document.getElementById('statusText').textContent = 'Counting — walk with your phone in hand or pocket';
+  document.getElementById('perm-note').style.display = 'none';
+  timerInterval = setInterval(updateTimer, 1000);
+  window.addEventListener('devicemotion', onMotion);
+  updateDebug('sensor: ACTIVE ✓');
+}
+
+function _startSimulation() {
+  // Desktop: auto-increment for demo purposes
+  counting = true;
+  startTime = startTime || Date.now();
+  document.getElementById('startBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'flex';
+  document.getElementById('statusDot').classList.add('active');
+  document.getElementById('statusText').textContent = 'Demo mode — no motion sensor detected (desktop)';
+  timerInterval = setInterval(updateTimer, 1000);
+  updateDebug('sensor: DEMO MODE (no accelerometer)');
+  // Simulate ~1.5 steps/sec for demo
+  window._simInterval = setInterval(() => {
+    if (counting) addStep();
+  }, 650);
+}
+
+function onMotion(e) {
+  const acc = e.accelerationIncludingGravity;
+  if (!acc) return;
+  const x = acc.x || 0, y = acc.y || 0, z = acc.z || 0;
+  const mag = Math.sqrt(x*x + y*y + z*z);
+
+  updateDebug(`sensor: ACTIVE ✓\nacceleration: ${mag.toFixed(2)} m/s²\nthreshold: ${STEP_THRESHOLD} m/s²\nlast step: ${lastStepTime ? timeSince(lastStepTime) : '—'}`);
+
+  const now = Date.now();
+  const delta = Math.abs(mag - lastMag);
+  if (delta > STEP_THRESHOLD && (now - lastStepTime) > MIN_STEP_GAP) {
+    addStep();
+    lastStepTime = now;
+  }
+  lastMag = mag;
+}
+
+function addStep() {
+  steps++;
+  weekData[todayBarIdx].steps = steps;
+  updateDisplay();
+  updateWeekBar();
+  if (steps === GOAL) celebrate();
+}
+
+function stopCounting() {
+  counting = false;
+  window.removeEventListener('devicemotion', onMotion);
+  if (window._simInterval) { clearInterval(window._simInterval); window._simInterval = null; }
+  document.getElementById('startBtn').style.display = 'flex';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('statusDot').classList.remove('active');
+  document.getElementById('statusText').textContent = `Paused — ${steps.toLocaleString()} steps recorded`;
+  updateDebug('sensor: PAUSED');
+}
+
+function resetSteps() {
+  stopCounting();
+  steps = 0;
+  startTime = null;
+  clearInterval(timerInterval);
+  document.getElementById('timeVal').textContent = '0:00';
+  weekData[todayBarIdx].steps = 0;
+  updateDisplay();
+  renderWeek();
+  document.getElementById('statusText').textContent = 'Tap Start to begin counting steps';
+  updateDebug('sensor: RESET');
+}
+
+function updateDisplay() {
+  const el = document.getElementById('stepDisplay');
+  el.textContent = steps.toLocaleString();
+  const pct = Math.min(steps / GOAL, 1);
+  const circ = 2 * Math.PI * 100;  // r=100
+  const offset = circ * (1 - pct);
+  const ring = document.getElementById('ring');
+  ring.style.strokeDashoffset = offset;
+  if (steps >= GOAL) {
+    ring.style.stroke = '#b388ff';
+    ring.style.filter = 'drop-shadow(0 0 10px #b388ff)';
+    el.style.color = '#b388ff';
+    document.getElementById('goalLabel').textContent = '+' + (steps - GOAL).toLocaleString() + ' over goal!';
+  } else {
+    ring.style.stroke = steps > GOAL * 0.7 ? '#00e676' : steps > GOAL * 0.3 ? '#ffb300' : '#ff4444';
+    ring.style.filter = `drop-shadow(0 0 8px ${ring.style.stroke})`;
+    el.style.color = 'var(--text)';
+    document.getElementById('goalLabel').textContent = (GOAL - steps).toLocaleString() + ' to goal';
+  }
+  document.getElementById('distVal').textContent = (steps * STRIDE / 1000).toFixed(2);
+  document.getElementById('calVal').textContent = Math.round(steps * CAL_PER_STEP);
+
+  // Sync habit
+  if (steps >= GOAL && !habits[0].done) {
+    habits[0].done = true;
+    renderHabits();
+  }
+  renderAI();
+}
+
+function updateTimer() {
+  if (!startTime) return;
+  const secs = Math.floor((Date.now() - startTime) / 1000);
+  const m = Math.floor(secs / 60), s = secs % 60;
+  document.getElementById('timeVal').textContent = m + ':' + String(s).padStart(2,'0');
+}
+
+// ─── WEEK BARS ────────────────────────────────────────────
+function renderWeek() {
+  const max = Math.max(...weekData.map(d => d.steps), GOAL);
+  const html = weekData.map((d, i) => {
+    const pct = max > 0 ? Math.min(d.steps / max * 100, 100) : 0;
+    const isToday = i === todayBarIdx;
+    let color = '#00e676';
+    if (d.steps === 0) color = '#333';
+    else if (d.steps < 5000) color = '#ff4444';
+    else if (d.steps < GOAL) color = '#ffb300';
+    return `<div class="wbar-row">
+      <div class="wbar-day" style="${isToday?'color:var(--green);font-weight:700':''}">${d.day}</div>
+      <div class="wbar-bg"><div class="wbar-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div class="wbar-val" style="${d.steps<5000&&d.steps>0?'color:var(--red)':''}">${d.steps>0?d.steps.toLocaleString():'—'}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('weekBars').innerHTML = html;
+}
+function updateWeekBar() { renderWeek(); }
+
+// ─── HABITS ───────────────────────────────────────────────
+function renderHabits() {
+  const done = habits.filter(h => h.done).length;
+  document.getElementById('habitProgress').textContent = `${done} of ${habits.length} complete`;
+  document.getElementById('habitsList').innerHTML = habits.map((h, i) => `
+    <div class="habit-card ${h.done?'done':''}" id="hcard-${i}">
+      <div class="habit-info">
+        <div class="h-name">${h.name}</div>
+        <div class="h-streak">${h.streak} day streak 🔥</div>
+      </div>
+      <button class="hcheck" onclick="toggleHabit(${i})">${h.done?'✓':''}</button>
+    </div>`).join('');
+}
+function toggleHabit(i) {
+  habits[i].done = !habits[i].done;
+  renderHabits();
+}
+
+// ─── AI INSIGHTS ──────────────────────────────────────────
+function renderAI() {
+  const pct = Math.round(steps / GOAL * 100);
+  const insights = [];
+
+  if (steps === 0) {
+    insights.push({ tag: 'READY TO GO', text: "You haven't started yet today. Based on your history, your best walks happen before 9 AM. Chennai mornings are cooler — great time to head out!" });
+  } else if (steps < 3000) {
+    insights.push({ tag: 'EARLY START', text: `You're at ${steps.toLocaleString()} steps (${pct}% of goal). Keep moving — at your usual pace you should hit 10k in about ${Math.round((GOAL - steps) / 80)} minutes of continuous walking.` });
+  } else if (steps < GOAL) {
+    insights.push({ tag: 'MAKING PROGRESS', text: `${(GOAL - steps).toLocaleString()} more steps to your 10k goal! That's roughly ${Math.round((GOAL - steps) * STRIDE / 1000 / 5 * 60)} minutes of walking at normal pace.` });
+  } else {
+    insights.push({ tag: 'GOAL REACHED 🎉', text: `Incredible! You've hit ${steps.toLocaleString()} steps today! Your 10k goal is done. Push to ${(15000).toLocaleString()} for your max target?` });
+  }
+
+  insights.push({ tag: 'PATTERN DETECTED', text: 'You tend to skip walks on Fridays and Saturdays. Try setting a lower 5k goal on weekends — it keeps the streak alive and is easier to commit to.' });
+  insights.push({ tag: 'WEEKLY INSIGHT', text: 'Your Monday walks are your strongest. You averaged 12,400 steps. Carry that same energy into mid-week — Wednesday is your weakest day.' });
+
+  document.getElementById('aiInsights').innerHTML = insights.map(ins => `
+    <div class="ai-insight">
+      <div class="ai-tag">${ins.tag}</div>
+      <div class="ai-text">${ins.text}</div>
+    </div>`).join('');
+}
+
+// ─── UTILS ────────────────────────────────────────────────
+function showPermNote() {
+  document.getElementById('perm-note').style.display = 'block';
+}
+function timeSince(ts) {
+  const ms = Date.now() - ts;
+  return ms < 1000 ? ms + 'ms ago' : Math.round(ms / 1000) + 's ago';
+}
+function updateDebug(msg) {
+  document.getElementById('debugBox').innerHTML = msg.replace(/\n/g, '<br>');
+}
+function celebrate() {
+  document.getElementById('statusText').textContent = '🎉 10,000 steps reached! Amazing!';
+  showNotification('Goal Reached! 🎉', "You've walked 10,000 steps today. Well done!");
+}
+function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+function showNotification(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '🚶' });
+  }
+}
+function openChat(prompt) {
+  window.open(`https://claude.ai/new?q=${encodeURIComponent(prompt)}`, '_blank');
+}
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('page-' + name).classList.add('active');
+}
+</script>
+</body>
+</html>
